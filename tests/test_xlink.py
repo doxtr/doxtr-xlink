@@ -36,7 +36,7 @@ def test_directive_group_by_tag(app, status, warning):
 
 @pytest.mark.sphinx('html', testroot='basic', freshenv=True)
 def test_malformed_warnings(app, status, warning):
-    from sphinxcontrib.xlink import directives, roles
+    from doxtr_xlink import directives, roles
     
     directives._WARNED_ENTRIES.clear()
     roles._WARNED_ENTRIES.clear()
@@ -96,7 +96,7 @@ def test_description_visibility(app, status, warning):
 
 @pytest.mark.sphinx('html', testroot='basic', freshenv=True)
 def test_query_filtering(app, status, warning):
-    from sphinxcontrib.xlink import directives
+    from doxtr_xlink import directives
     directives._WARNED_ENTRIES.clear()
     
     app.build()

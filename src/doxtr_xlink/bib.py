@@ -1,4 +1,4 @@
-"""BibTeX .bib file generator for sphinxcontrib-xlink.
+"""BibTeX .bib file generator for doxtr-xlink.
 
 This module provides the BibTeX generation pipeline in two public phases:
 

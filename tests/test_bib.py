@@ -6,10 +6,10 @@ from pathlib import Path
 def _reset_tag_pattern_cache():
     """Reset the module-level compiled tag pattern cache between tests.
 
-    sphinxcontrib.xlink caches compiled regex patterns in a module global.
+    doxtr_xlink caches compiled regex patterns in a module global.
     Without this reset, state can leak between tests causing false passes/failures.
     """
-    import sphinxcontrib.xlink as xlink_mod
+    import doxtr_xlink as xlink_mod
     xlink_mod._compiled_tag_patterns = None
     yield
     xlink_mod._compiled_tag_patterns = None
@@ -19,7 +19,7 @@ def _reset_tag_pattern_cache():
 
 def test_parse_tag_list_basic():
     """Unit test for parse_tag_list: normal comma separation, empty strings, single tags."""
-    from sphinxcontrib.xlink import parse_tag_list
+    from doxtr_xlink import parse_tag_list
 
     assert parse_tag_list('engineer, code') == ['engineer', 'code']
     assert parse_tag_list('general') == ['general']
@@ -33,7 +33,7 @@ def test_parse_tag_list_basic():
 
 def test_parse_tag_list_quoted():
     """Unit test: quoted values with commas inside are preserved as single tags."""
-    from sphinxcontrib.xlink import parse_tag_list
+    from doxtr_xlink import parse_tag_list
 
     result = parse_tag_list('bib:type:online, bib:author:"van Beethoven, Ludwig", bib:year:2021')
     assert result == [

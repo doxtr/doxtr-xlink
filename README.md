@@ -1,6 +1,6 @@
-# sphinxcontrib-xlink
+# doxtr-xlink
 
-`sphinxcontrib-xlink` is a powerful Sphinx extension for managing, filtering, and structuring external hyperlinks through centralized data files. Instead of hardcoding URLs across your documentation, define them once in `.xlink` files and reference them dynamically to build inline links, nested lists, and browser-compatible bookmark files.
+`doxtr-xlink` is a powerful Sphinx extension for managing, filtering, and structuring external hyperlinks through centralized data files. Instead of hardcoding URLs across your documentation, define them once in `.xlink` files and reference them dynamically to build inline links, nested lists, and browser-compatible bookmark files.
 
 It also supercharges your authoring experience with a custom VSCode snippet engine that provides instant autocomplete for external links, glossary terms, document section headers, tags, files, and **Sphinx-Needs dynamic functions**.
 
@@ -123,14 +123,14 @@ Users can combine multiple search operators in a single query:
 Install the package via pip:
 
 ```bash
-pip install sphinxcontrib-xlink
+pip install doxtr-xlink
 ```
 
 Add the extension to your `conf.py`:
 
 ```python
 extensions = [
-    'sphinxcontrib.xlink',
+    'doxtr_xlink',
     'sphinx_needs',  # Optional: for dynamic function support
 ]
 ```
@@ -157,7 +157,7 @@ Reference the new link in your `.rst` file:
 
 ### Full Configuration Options
 
-Below you can find the available configuration options to customize `sphinxcontrib-xlink` to your needs:
+Below you can find the available configuration options to customize `doxtr-xlink` to your needs:
 
 ```python
 # Directory containing .xlink files (Defaults to 'xlinks' relative to conf.py)
@@ -220,7 +220,7 @@ xlink_generate_bib = False
 **Minimal setup** (just links, no tags):
 
 ```python
-extensions = ['sphinxcontrib.xlink']
+extensions = ['doxtr_xlink']
 xlink_directory = 'xlinks'
 ```
 
@@ -430,7 +430,7 @@ To target or hide specific files when dealing with complex directories, always u
 
 ### 3. Anchor Collision Protection
 
-If you render multiple `xlink-list` directives on the same page grouped by the same parameters, Sphinx would normally generate colliding HTML IDs. `sphinxcontrib-xlink` automatically generates a unique `id-prefix` (e.g., `xlink-0-`, `xlink-1-`) combined with the full folder path to ensure all anchors and TOC links work flawlessly. You can also explicitly define your own:
+If you render multiple `xlink-list` directives on the same page grouped by the same parameters, Sphinx would normally generate colliding HTML IDs. `doxtr-xlink` automatically generates a unique `id-prefix` (e.g., `xlink-0-`, `xlink-1-`) combined with the full folder path to ensure all anchors and TOC links work flawlessly. You can also explicitly define your own:
 
 ```rst
 .. xlink-list::
@@ -516,7 +516,7 @@ Type `ddxl-` in VSCode to select a link, or write it manually:
 
 ### 2. Sphinx-Needs Metadata Tables
 
-Using the `xlink` dynamic function allows you to pull URLs from your `.xlink` files directly into a needs metadata table. By default, `sphinxcontrib-xlink` registers a mapping that makes these links clickable in the frontend.
+Using the `xlink` dynamic function allows you to pull URLs from your `.xlink` files directly into a needs metadata table. By default, `doxtr-xlink` registers a mapping that makes these links clickable in the frontend.
 
 **Single Link:**
 
@@ -570,7 +570,7 @@ Generate a browser-compatible Netscape Bookmark `.html` file.
 
 ### 5. Glossary Autocomplete & Auto-Resolution
 
-`sphinxcontrib-xlink` completely eliminates the boilerplate of referencing Glossary Terms. Type `ddxt-` in VSCode and select your term. The extension natively transforms the placeholder into a cross-reference—no `.. |replace|` directives required!
+`doxtr-xlink` completely eliminates the boilerplate of referencing Glossary Terms. Type `ddxt-` in VSCode and select your term. The extension natively transforms the placeholder into a cross-reference—no `.. |replace|` directives required!
 
 * `|xlink-term-smap|` ➔ Renders as: [SMAP](#)
 * `|xlink-term-smap-full|` ➔ Renders as: [Supervisor Mode Access Prevention (SMAP)](#)
@@ -647,7 +647,7 @@ Or as a hidden overlay triggered by `⌘+⇧+K`:
 
 ## BibTeX File Generation
 
-`sphinxcontrib-xlink` can automatically generate a `.bib` (BibTeX) file from your `.xlink` entries. This is useful when your documentation references academic papers, standards, books, or online resources that you also want to cite in LaTeX documents or integrate with tools like `sphinxcontrib-bibtex`.
+`doxtr-xlink` can automatically generate a `.bib` (BibTeX) file from your `.xlink` entries. This is useful when your documentation references academic papers, standards, books, or online resources that you also want to cite in LaTeX documents or integrate with tools like `sphinxcontrib-bibtex`.
 
 ### How It Works
 
@@ -660,7 +660,7 @@ The xlink entry's **ID** becomes the BibTeX cite key, **title** becomes the `tit
 **1. Enable in `conf.py`:**
 
 ```python
-extensions = ['sphinxcontrib.xlink']
+extensions = ['doxtr_xlink']
 
 xlink_generate_bib = 'references.bib'  # Output path (relative to source dir)
 
@@ -870,7 +870,7 @@ If you also use `sphinxcontrib-bibtex` for citation rendering, point it at the g
 
 ```python
 # conf.py
-extensions = ['sphinxcontrib.xlink', 'sphinxcontrib.bibtex']
+extensions = ['doxtr_xlink', 'sphinxcontrib.bibtex']
 
 xlink_generate_bib = 'references.bib'
 bibtex_bibfiles = ['references.bib']
@@ -883,7 +883,7 @@ Now you can use standard `.. bibliography::` directives and `:cite:` roles while
 **`conf.py`:**
 
 ```python
-extensions = ['sphinxcontrib.xlink']
+extensions = ['doxtr_xlink']
 
 xlink_directory = 'xlinks'
 xlink_generate_bib = 'references.bib'

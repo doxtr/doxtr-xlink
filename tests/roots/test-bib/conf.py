@@ -1,7 +1,7 @@
 import os, sys
 sys.path.insert(0, os.path.abspath('../../../src'))
 
-extensions = ['sphinxcontrib.xlink']
+extensions = ['doxtr_xlink']
 project = 'XLink Bib Test'
 html_theme = 'basic'
 

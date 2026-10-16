@@ -11,6 +11,8 @@ from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
 
+__version__ = "2.0.0"
+
 class xlink_reference(nodes.Inline, nodes.TextElement):
     pass
 
@@ -603,7 +605,7 @@ def _validate_xlink_meta_files(app):
     if offending_files:
         file_list = '\n  '.join(offending_files)
         raise ExtensionError(
-            f"sphinxcontrib-xlink: Found .rst files inside .xlink metadata directories. "
+            f"doxtr-xlink: Found .rst files inside .xlink metadata directories. "
             f"Since version 1.3.1, these files must use the .rsti extension to prevent "
             f"Sphinx toctree warnings. Please rename the following files from .rst to .rsti:\n  {file_list}"
         )
@@ -672,4 +674,4 @@ def setup(app):
 
     app.connect('builder-inited', _validate_xlink_meta_files)
 
-    return {'version': '1.3.1', 'parallel_read_safe': True, 'parallel_write_safe': True}
+    return {'version': __version__, 'parallel_read_safe': True, 'parallel_write_safe': True}

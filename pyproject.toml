@@ -1,6 +1,10 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
-name = "sphinxcontrib-xlink"
-version = "1.3.1"
+name = "doxtr-xlink"
+dynamic = ["version"]
 description = "A Sphinx extension for external link management via .xlink files."
 readme = "README.md"
 authors = [{name = "Jens Frey", email = "jens.frey@coffeecrew.org"}]
@@ -13,11 +17,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/authsec/sphinxcontrib-xlink"
-Documentation = "https://github.com/authsec/sphinxcontrib-xlink#readme"
-Repository = "https://github.com/authsec/sphinxcontrib-xlink.git"
-Issues = "https://github.com/authsec/sphinxcontrib-xlink/issues"
-Changelog = "https://github.com/authsec/sphinxcontrib-xlink/releases"
+Homepage = "https://github.com/doxtr/doxtr-xlink"
+Documentation = "https://github.com/doxtr/doxtr-xlink#readme"
+Repository = "https://github.com/doxtr/doxtr-xlink.git"
+Issues = "https://github.com/doxtr/doxtr-xlink/issues"
+Changelog = "https://github.com/doxtr/doxtr-xlink/releases"
 
 [project.optional-dependencies]
 test = [
@@ -25,12 +29,19 @@ test = [
     "beautifulsoup4",
 ]
 
-[tool.setuptools]
-include-package-data = true
+[tool.hatch.version]
+path = "src/doxtr_xlink/__init__.py"
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["sphinxcontrib*"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/doxtr_xlink"]
 
-[tool.setuptools.package-data]
-"sphinxcontrib.xlink" = ["static/*.css", "static/*.js"]
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/doxtr_xlink",
+    "tests",
+    "README.md",
+    "LICENSE",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

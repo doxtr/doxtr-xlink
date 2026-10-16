@@ -6,8 +6,8 @@ from pathlib import Path
 @pytest.mark.sphinx('html', testroot='tag-patterns', freshenv=True)
 def test_pattern_tags_are_accepted(app, status, warning):
     """Tags matching xlink_allowed_tag_patterns should not produce warnings."""
-    from sphinxcontrib.xlink import directives, _compiled_tag_patterns
-    import sphinxcontrib.xlink as xlink_mod
+    from doxtr_xlink import directives, _compiled_tag_patterns
+    import doxtr_xlink as xlink_mod
     directives._WARNED_ENTRIES.clear()
     xlink_mod._compiled_tag_patterns = None  # Reset cache
 
@@ -31,7 +31,7 @@ def test_pattern_tags_are_accepted(app, status, warning):
 @pytest.mark.sphinx('html', testroot='tag-patterns', freshenv=True)
 def test_pattern_tags_resolve_to_literal_value(app, status, warning):
     """Pattern-matched tags should use their literal value as display name."""
-    import sphinxcontrib.xlink as xlink_mod
+    import doxtr_xlink as xlink_mod
     xlink_mod._compiled_tag_patterns = None
 
     app.build()
@@ -57,7 +57,7 @@ def test_pattern_tags_resolve_to_literal_value(app, status, warning):
 @pytest.mark.sphinx('html', testroot='tag-patterns', freshenv=True)
 def test_pattern_tags_in_tag_filter(app, status, warning):
     """Pattern-matched tags should work in :tags: filter option."""
-    import sphinxcontrib.xlink as xlink_mod
+    import doxtr_xlink as xlink_mod
     xlink_mod._compiled_tag_patterns = None
 
     app.build()
@@ -81,8 +81,8 @@ def test_pattern_tags_in_tag_filter(app, status, warning):
 @pytest.mark.sphinx('html', testroot='tag-patterns', freshenv=True)
 def test_pattern_tag_fullmatch_required(app, status, warning):
     """Pattern must match the entire tag (fullmatch), not just a substring."""
-    from sphinxcontrib.xlink import is_tag_allowed
-    import sphinxcontrib.xlink as xlink_mod
+    from doxtr_xlink import is_tag_allowed
+    import doxtr_xlink as xlink_mod
     xlink_mod._compiled_tag_patterns = None
 
     app.build()
