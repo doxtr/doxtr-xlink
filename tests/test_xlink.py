@@ -147,3 +147,48 @@ def test_add_to_toctree_and_prefixes(app, status, warning):
     # 2. The explicit id-prefix directive should have 'custom-prefix-example1-file'
     custom_section = soup.find('section', id='custom-prefix-example1-file')
     assert custom_section is not None, "Explicit id-prefix option was ignored"
+
+
+def test_xlink_search_theme_awareness_and_shortcut_isolation(tmp_path: Path) -> None:
+    import shutil
+    import subprocess
+    from sphinx.application import Sphinx
+
+    src = tmp_path / "src"
+    out = tmp_path / "out"
+    (src / "xlinks").mkdir(parents=True)
+    (src / "xlinks" / "links.xlink").write_text(
+        "test-bm :: Example Bookmark :: https://example.com :: docs\n",
+        encoding="utf-8",
+    )
+    (src / "conf.py").write_text(
+        "project = 'XLink Theme Test'\nextensions = ['doxtr_xlink']\nhtml_theme = 'basic'\n",
+        encoding="utf-8",
+    )
+    (src / "index.rst").write_text(
+        "XLink Search\n============\n\n.. xlink-search::\n   :title: Bookmark Lookup\n   :overlay:\n",
+        encoding="utf-8",
+    )
+
+    app = Sphinx(str(src), str(src), str(out), str(tmp_path / "dt"), buildername="html")
+    app.build()
+
+    html = (out / "index.html").read_text(encoding="utf-8")
+    assert 'class="xlink-search-title"' in html
+    assert 'class="xlink-search-info"' in html
+    assert "#2980b9" not in html
+    assert "var(--pst-color-text-muted, #666)" not in html
+
+    css = (out / "_static" / "xlink.css").read_text(encoding="utf-8")
+    for token in ("--xlink-surface", "--dd-surface", "--pst-color-surface", "--color-background-secondary", '[data-color-scheme="dark"]', '[data-xlink-theme="dark"]'):
+        assert token in css
+
+    if shutil.which("node"):
+        repo_root = Path(__file__).resolve().parent.parent
+        res = subprocess.run(
+            ["node", "--test", str(repo_root / "tests" / "test_xlink_search.mjs")],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+        )
+        assert res.returncode == 0, res.stdout + "\n" + res.stderr

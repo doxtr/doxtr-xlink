@@ -1,52 +1,235 @@
-document.addEventListener('DOMContentLoaded', () => {
-    const apps = document.querySelectorAll('.xlink-search-app');
-    apps.forEach((app) => initXlinkSearch(app));
-});
+function normalizeSchemeValue(value) {
+    if (typeof value !== 'string') return null;
+    const low = value.trim().toLowerCase();
+    if (low === 'dark' || low === 'slate') return 'dark';
+    if (low === 'light' || low === 'default') return 'light';
+    return null;
+}
 
-// Implement CMD-Shift-K / Ctrl-Shift-K to focus the Bookmark Search
-document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
-        const apps = document.querySelectorAll('.xlink-search-app');
-        if (apps.length > 0) {
-            e.preventDefault();
-            let overlayToggled = false;
-            apps.forEach(app => {
-                if (app.classList.contains('xlink-is-overlay')) {
-                    if (!app.classList.contains('show')) {
-                        app.classList.add('show');
-                    }
-                    overlayToggled = true;
-                    const input = app.querySelector('.xlink-search-input');
-                    if (input) {
-                        input.focus();
-                        input.select();
-                    }
+function parseRgbColor(colorStr) {
+    if (typeof colorStr !== 'string') return null;
+    const m = colorStr.trim().match(/^rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.]+))?\s*\)$/i);
+    if (!m) return null;
+    return {
+        r: Number(m[1]),
+        g: Number(m[2]),
+        b: Number(m[3]),
+        a: m[4] === undefined ? 1 : Number(m[4]),
+    };
+}
+
+function isColorDark(colorStr) {
+    const parsed = parseRgbColor(colorStr);
+    if (!parsed || parsed.a <= 0.1) return null;
+    const luminance = (0.2126 * parsed.r + 0.7152 * parsed.g + 0.0722 * parsed.b) / 255;
+    return luminance < 0.5;
+}
+
+function detectThemeScheme(doc, win) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    const w = win || (typeof window !== 'undefined' ? window : null);
+    const html = d && d.documentElement ? d.documentElement : null;
+    const body = d && d.body ? d.body : null;
+
+    const attrCandidates = [
+        [html, 'data-color-scheme'],
+        [html, 'data-theme'],
+        [html, 'data-bs-theme'],
+        [body, 'data-color-scheme'],
+        [body, 'data-theme'],
+        [body, 'data-bs-theme'],
+        [body, 'data-md-color-scheme'],
+    ];
+    for (const [el, attr] of attrCandidates) {
+        if (el && typeof el.getAttribute === 'function') {
+            const resolved = normalizeSchemeValue(el.getAttribute(attr));
+            if (resolved) return resolved;
+        }
+    }
+
+    if (d && typeof d.querySelector === 'function') {
+        const meta = d.querySelector('meta[name="color-scheme"]');
+        if (meta && typeof meta.getAttribute === 'function') {
+            const resolved = normalizeSchemeValue(meta.getAttribute('content'));
+            if (resolved) return resolved;
+        }
+    }
+
+    for (const el of [html, body]) {
+        const cl = el && el.classList;
+        if (cl && typeof cl.contains === 'function') {
+            if (cl.contains('dark') || cl.contains('theme-dark')) return 'dark';
+            if (cl.contains('light') || cl.contains('theme-light')) return 'light';
+        }
+    }
+
+    if (w && typeof w.getComputedStyle === 'function') {
+        for (const el of [body, html]) {
+            if (!el) continue;
+            try {
+                const bg = w.getComputedStyle(el).backgroundColor;
+                const dark = isColorDark(bg);
+                if (dark !== null) return dark ? 'dark' : 'light';
+            } catch (_) {}
+        }
+    }
+
+    if (w && typeof w.matchMedia === 'function') {
+        try {
+            if (w.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+        } catch (_) {}
+    }
+
+    return 'light';
+}
+
+function syncXlinkThemes(doc, win) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.querySelectorAll !== 'function') return 'light';
+    const scheme = detectThemeScheme(d, win);
+    d.querySelectorAll('.xlink-search-app').forEach((app) => {
+        if (typeof app.setAttribute === 'function') {
+            app.setAttribute('data-xlink-theme', scheme);
+        }
+    });
+    return scheme;
+}
+
+function initXlinkThemeSync(doc, win) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    const w = win || (typeof window !== 'undefined' ? window : null);
+    if (!d) return;
+
+    syncXlinkThemes(d, w);
+
+    if (w && typeof w.addEventListener === 'function') {
+        w.addEventListener('doxtr:themechange', () => syncXlinkThemes(d, w));
+        if (typeof w.matchMedia === 'function') {
+            try {
+                const mq = w.matchMedia('(prefers-color-scheme: dark)');
+                if (mq && typeof mq.addEventListener === 'function') {
+                    mq.addEventListener('change', () => syncXlinkThemes(d, w));
                 }
-            });
-            if (!overlayToggled) {
-                // Default inline focus strategy
-                const firstInput = document.querySelector('.xlink-search-input');
-                if (firstInput) {
-                    firstInput.focus();
-                    firstInput.select();
-                    firstInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } catch (_) {}
+        }
+    }
+
+    if (typeof MutationObserver === 'function') {
+        const observer = new MutationObserver(() => syncXlinkThemes(d, w));
+        const obsOpts = {
+            attributes: true,
+            attributeFilter: [
+                'data-color-scheme',
+                'data-theme',
+                'data-bs-theme',
+                'data-md-color-scheme',
+                'class',
+                'style',
+                'content',
+            ],
+        };
+        if (d.documentElement) observer.observe(d.documentElement, obsOpts);
+        if (d.body) observer.observe(d.body, obsOpts);
+        const meta = typeof d.querySelector === 'function' ? d.querySelector('meta[name="color-scheme"]') : null;
+        if (meta) observer.observe(meta, obsOpts);
+    }
+}
+
+function isBookmarkSearchShortcut(e) {
+    if (!e || e.isComposing || e.keyCode === 229) return false;
+    if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return false;
+    const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+    return key === 'k' || e.code === 'KeyK';
+}
+
+function focusSearchInput(input, scrollIntoView) {
+    if (!input) return;
+    if (typeof input.focus === 'function') {
+        try {
+            input.focus({ preventScroll: !scrollIntoView });
+        } catch (_) {
+            input.focus();
+        }
+    }
+    if (typeof input.select === 'function') {
+        input.select();
+    }
+    if (scrollIntoView && typeof input.scrollIntoView === 'function') {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (typeof requestAnimationFrame === 'function' && typeof document !== 'undefined') {
+        requestAnimationFrame(() => {
+            if (document.activeElement !== input && typeof input.focus === 'function') {
+                try {
+                    input.focus({ preventScroll: !scrollIntoView });
+                } catch (_) {
+                    input.focus();
                 }
             }
-        }
+        });
     }
-});
+}
 
-document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
-        const firstInput = document.querySelector('.xlink-search-input');
-        if (firstInput) {
-            e.preventDefault();
-            firstInput.focus();
-            firstInput.select();
-            firstInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+function handleBookmarkSearchKeydown(e, doc) {
+    if (!isBookmarkSearchShortcut(e)) return false;
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.querySelectorAll !== 'function') return false;
+
+    const apps = d.querySelectorAll('.xlink-search-app');
+    if (!apps || apps.length === 0) return false;
+
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+
+    d.querySelectorAll('dialog[open]').forEach((dialog) => {
+        if (typeof dialog.close === 'function') {
+            try {
+                dialog.close();
+            } catch (_) {}
         }
+    });
+
+    syncXlinkThemes(d, typeof window !== 'undefined' ? window : undefined);
+
+    let overlayFocused = false;
+    apps.forEach((app) => {
+        if (app.classList && app.classList.contains('xlink-is-overlay')) {
+            if (!app.classList.contains('show')) {
+                app.classList.add('show');
+            }
+            const overlayInput = app.querySelector('.xlink-search-input');
+            focusSearchInput(overlayInput, false);
+            overlayFocused = true;
+        }
+    });
+
+    if (!overlayFocused) {
+        const firstInput =
+            (typeof d.querySelector === 'function'
+                ? d.querySelector('.xlink-search-app .xlink-search-input') || d.querySelector('.xlink-search-input')
+                : null);
+        focusSearchInput(firstInput, true);
     }
-});
+
+    return true;
+}
+
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+    const bootXlinkSearch = () => {
+        const apps = document.querySelectorAll('.xlink-search-app');
+        apps.forEach((app) => initXlinkSearch(app));
+        initXlinkThemeSync(document, window);
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootXlinkSearch);
+    } else {
+        bootXlinkSearch();
+    }
+    window.addEventListener('keydown', (e) => handleBookmarkSearchKeydown(e, document), true);
+}
 
 function initXlinkSearch(appContainer) {
     // Retrieve matching datablock
@@ -631,4 +814,15 @@ function initXlinkSearch(appContainer) {
             appContainer.innerHTML = `<div style="color:red">JS Error: ${err.message}</div>`;
         }
     }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        isBookmarkSearchShortcut,
+        handleBookmarkSearchKeydown,
+        detectThemeScheme,
+        syncXlinkThemes,
+        parseRgbColor,
+        isColorDark,
+    };
 }

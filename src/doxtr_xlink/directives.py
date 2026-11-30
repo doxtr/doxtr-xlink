@@ -716,7 +716,7 @@ class XLinkSearchDirective(Directive):
         class_attr = ' '.join(container_classes)
         
         if 'title' in self.options:
-            title_html = f'<h4 style="margin: 0; color: var(--pst-color-primary, #2980b9);">{self.options["title"]}</h4>'
+            title_html = f'<h4 class="xlink-search-title">{self.options["title"]}</h4>'
         else:
             title_html = ''
         
@@ -754,7 +754,7 @@ class XLinkSearchDirective(Directive):
                 <div class="xlink-autocomplete-dropdown" style="display: none;"></div>
             </div>
             
-            <div class="xlink-search-info" style="margin-bottom: 0.5rem; font-size: 0.9em; color: var(--pst-color-text-muted, #666);"></div>
+            <div class="xlink-search-info"></div>
             <div class="xlink-search-table-wrapper">
                 <table class="xlink-search-table">
                     <thead>

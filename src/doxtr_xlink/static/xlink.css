@@ -1,27 +1,130 @@
 @import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css');
 
+/* Theme-agnostic semantic tokens: Doxtr (--dd-*), PyData/Book (--pst-color-*), Furo/Shibuya (--color-*), and fallbacks */
+:root,
+.xlink-search-app {
+    --xlink-font: var(--dd-font-sans, var(--pst-font-family-base, var(--font-stack, inherit)));
+    --xlink-font-mono: var(--dd-font-mono, var(--pst-font-family-monospace, var(--font-stack--monospace, ui-monospace, monospace)));
+    --xlink-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #ffffff)));
+    --xlink-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #ffffff)));
+    --xlink-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #f4f6f8)));
+    --xlink-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #1e293b)));
+    --xlink-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #64748b)));
+    --xlink-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #cbd5e1)));
+    --xlink-primary: var(--dd-primary, var(--pst-color-primary, var(--color-brand-primary, #2980b9)));
+    --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #1d4ed8)));
+    --xlink-accent: var(--dd-accent, var(--pst-color-accent, var(--dd-primary, #2980b9)));
+    --xlink-success: var(--dd-success, var(--pst-color-success, #16a34a));
+    --xlink-primary-bg: var(--pst-color-primary-bg, color-mix(in srgb, var(--xlink-primary) 14%, var(--xlink-surface)));
+    --xlink-primary-ring: color-mix(in srgb, var(--xlink-primary) 28%, transparent);
+    --xlink-highlight-bg: var(--pst-color-warning-bg, color-mix(in srgb, var(--xlink-accent) 24%, transparent));
+    --xlink-on-primary: #ffffff;
+    --xlink-backdrop: rgba(15, 23, 42, 0.58);
+    --xlink-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+    --xlink-dropdown-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+    --xlink-kbd-bg: var(--xlink-surface-alt);
+    --xlink-kbd-border: var(--xlink-border);
+}
+
+/* Explicit dark fallbacks across Doxtr, PyData, Bootstrap, Furo, and JS-detected theme attributes */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-color-scheme="light"]):not([data-theme="light"]):not([data-bs-theme="light"]):not(.light):not(.theme-light),
+    .xlink-search-app:not([data-xlink-theme="light"]) {
+        --xlink-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #111318)));
+        --xlink-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #1a1d24)));
+        --xlink-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #242936)));
+        --xlink-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #f1f5f9)));
+        --xlink-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #94a3b8)));
+        --xlink-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #334155)));
+        --xlink-primary: var(--dd-primary, var(--pst-color-primary, var(--color-brand-primary, #60a5fa)));
+        --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #93c5fd)));
+        --xlink-accent: var(--dd-accent, var(--pst-color-accent, #fb923c));
+        --xlink-success: var(--dd-success, var(--pst-color-success, #4ade80));
+        --xlink-on-primary: var(--dd-bg, #111318);
+        --xlink-backdrop: rgba(0, 0, 0, 0.72);
+        --xlink-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
+        --xlink-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+}
+
+html[data-color-scheme="dark"],
+html[data-theme="dark"],
+html[data-bs-theme="dark"],
+html.dark,
+html.theme-dark,
+body[data-theme="dark"],
+body[data-bs-theme="dark"],
+body.dark,
+body.theme-dark,
+html:has(> head > meta[name="color-scheme"][content="dark"]),
+.xlink-search-app[data-xlink-theme="dark"] {
+    color-scheme: dark;
+    --xlink-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #111318)));
+    --xlink-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #1a1d24)));
+    --xlink-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #242936)));
+    --xlink-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #f1f5f9)));
+    --xlink-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #94a3b8)));
+    --xlink-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #334155)));
+    --xlink-primary: var(--dd-primary, var(--pst-color-primary, var(--color-brand-primary, #60a5fa)));
+    --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #93c5fd)));
+    --xlink-accent: var(--dd-accent, var(--pst-color-accent, #fb923c));
+    --xlink-success: var(--dd-success, var(--pst-color-success, #4ade80));
+    --xlink-on-primary: var(--dd-bg, #111318);
+    --xlink-backdrop: rgba(0, 0, 0, 0.72);
+    --xlink-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
+    --xlink-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+html[data-color-scheme="light"],
+html[data-theme="light"],
+html[data-bs-theme="light"],
+html.light,
+html.theme-light,
+body[data-theme="light"],
+body[data-bs-theme="light"],
+body.light,
+body.theme-light,
+html:has(> head > meta[name="color-scheme"][content="light"]),
+.xlink-search-app[data-xlink-theme="light"] {
+    color-scheme: light;
+    --xlink-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #ffffff)));
+    --xlink-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #ffffff)));
+    --xlink-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #f4f6f8)));
+    --xlink-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #1e293b)));
+    --xlink-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #64748b)));
+    --xlink-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #cbd5e1)));
+    --xlink-primary: var(--dd-primary, var(--pst-color-primary, var(--color-brand-primary, #2980b9)));
+    --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #1d4ed8)));
+    --xlink-accent: var(--dd-accent, var(--pst-color-accent, #2980b9));
+    --xlink-success: var(--dd-success, var(--pst-color-success, #16a34a));
+    --xlink-on-primary: #ffffff;
+    --xlink-backdrop: rgba(15, 23, 42, 0.58);
+    --xlink-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+    --xlink-dropdown-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+
 .xlink-icon {
     margin-right: 0.3em;
     font-size: 0.9em;
-    color: #666;
+    color: var(--xlink-text-muted);
     display: inline-block;
 }
 
 .xlink-link {
     text-decoration: underline;
-    color: #2980b9;
+    color: var(--xlink-secondary);
 }
 
 .xlink-tag-description {
-    color: #555;
+    color: var(--xlink-text-muted);
     font-style: italic;
     margin-bottom: 0.8em;
 }
 
 a.xlink-bookmark-button.reference.download {
     display: inline-block !important;
-    background-color: #2980b9 !important;
-    color: white !important;
+    background-color: var(--xlink-primary) !important;
+    color: var(--xlink-on-primary) !important;
     padding: 0.6em 1.4em !important;
     border-radius: 25px !important;
     text-decoration: none !important;
@@ -31,23 +134,34 @@ a.xlink-bookmark-button.reference.download {
     border: none !important;
 }
 
-/* Ensure Sphinx download icon is white */
+/* Ensure Sphinx download icon inherits contrasting button text */
 a.xlink-bookmark-button.reference.download::before,
 a.xlink-bookmark-button.reference.download span,
 a.xlink-bookmark-button.reference.download code {
-    color: white !important;
+    color: var(--xlink-on-primary) !important;
 }
 
 a.xlink-bookmark-button.reference.download:hover {
-    background-color: #1a5276 !important;
+    background-color: var(--xlink-secondary) !important;
     transform: translateY(-1px);
 }
 
 /* XLink Search Directive Styles */
 .xlink-search-app {
-    font-family: var(--pst-font-family-base, inherit);
-    color: var(--pst-color-text-base, #333);
+    font-family: var(--xlink-font);
+    color: var(--xlink-text);
     margin-bottom: 2rem;
+}
+
+.xlink-search-title {
+    margin: 0;
+    color: var(--xlink-primary);
+}
+
+.xlink-search-info {
+    margin-bottom: 0.5rem;
+    font-size: 0.9em;
+    color: var(--xlink-text-muted);
 }
 
 .xlink-search-bar-wrapper {
@@ -57,20 +171,25 @@ a.xlink-bookmark-button.reference.download:hover {
 
 .xlink-search-input {
     width: 100%;
-    padding: 0.8rem 5rem 0.8rem 2.8rem;
-    font-size: 1.1rem;
-    border: 1px solid var(--pst-color-border, #ccc);
+    padding: 0.8rem 5.5rem 0.8rem 2.8rem;
+    font-size: 1.05rem;
+    border: 1px solid var(--xlink-border);
     border-radius: 25px;
-    background-color: var(--pst-color-surface, #fff);
-    color: var(--pst-color-text-base, #333);
+    background-color: var(--xlink-bg);
+    color: var(--xlink-text);
     box-sizing: border-box;
-    transition: box-shadow 0.2s, border-color 0.2s;
+    transition: box-shadow 0.2s, border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.xlink-search-input::placeholder {
+    color: var(--xlink-text-muted);
+    opacity: 0.85;
 }
 
 .xlink-search-input:focus {
     outline: none;
-    border-color: var(--pst-color-primary, #2980b9);
-    box-shadow: 0 0 0 3px var(--pst-color-primary-bg, rgba(41, 128, 185, 0.2));
+    border-color: var(--xlink-primary);
+    box-shadow: 0 0 0 3px var(--xlink-primary-ring);
 }
 
 .xlink-autocomplete-dropdown {
@@ -79,10 +198,10 @@ a.xlink-bookmark-button.reference.download:hover {
     left: 0;
     right: 0;
     margin-top: 4px;
-    background-color: var(--pst-color-surface, #fff);
-    border: 1px solid var(--pst-color-border, #ccc);
+    background-color: var(--xlink-surface);
+    border: 1px solid var(--xlink-border);
     border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    box-shadow: var(--xlink-dropdown-shadow);
     z-index: 1000;
     max-height: 250px;
     overflow-y: auto;
@@ -91,12 +210,12 @@ a.xlink-bookmark-button.reference.download:hover {
 .xlink-ac-item {
     padding: 0.6rem 1.2rem;
     cursor: pointer;
-    color: var(--pst-color-text-base, #333);
+    color: var(--xlink-text);
 }
 
 .xlink-ac-item:hover, .xlink-ac-item.selected {
-    background-color: var(--pst-color-primary-bg, #f0f7fb);
-    color: var(--pst-color-primary, #2980b9);
+    background-color: var(--xlink-primary-bg);
+    color: var(--xlink-primary);
 }
 
 .xlink-search-controls {
@@ -104,7 +223,7 @@ a.xlink-bookmark-button.reference.download:hover {
     justify-content: flex-end;
     align-items: center;
     font-size: 0.9rem;
-    color: var(--pst-color-text-muted, #666);
+    color: var(--xlink-text-muted);
 }
 
 .xlink-search-icon {
@@ -112,7 +231,7 @@ a.xlink-bookmark-button.reference.download:hover {
     left: 1rem;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--pst-color-text-muted, #777);
+    color: var(--xlink-text-muted);
     pointer-events: none;
 }
 
@@ -122,44 +241,59 @@ a.xlink-bookmark-button.reference.download:hover {
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
-    color: var(--pst-color-text-muted, #777);
+    color: var(--xlink-text-muted);
+    font-family: var(--xlink-font-mono);
     font-size: 0.85em;
     display: flex;
     align-items: center;
     gap: 0.15rem;
 }
 
+.xlink-search-shortcut kbd {
+    background-color: var(--xlink-kbd-bg);
+    color: var(--xlink-text);
+    border: 1px solid var(--xlink-kbd-border);
+    border-radius: 4px;
+    padding: 0.05rem 0.3rem;
+    font-family: var(--xlink-font-mono);
+    font-size: 0.85em;
+}
+
 .xlink-search-pagesize {
     padding: 0.2rem 0.5rem;
     border-radius: 4px;
-    border: 1px solid var(--pst-color-border, #ccc);
-    background: var(--pst-color-surface, #fff);
-    color: var(--pst-color-text-base, #333);
+    border: 1px solid var(--xlink-border);
+    background-color: var(--xlink-bg);
+    color: var(--xlink-text);
 }
 
 .xlink-search-table-wrapper {
     overflow-x: auto;
-    border: 1px solid var(--pst-color-border, #ccc);
+    border: 1px solid var(--xlink-border);
     border-radius: 8px;
+    background-color: var(--xlink-surface);
 }
 
 .xlink-search-table {
     width: 100%;
     border-collapse: collapse;
-    background-color: var(--pst-color-surface, #fff);
+    background-color: var(--xlink-surface);
+    color: var(--xlink-text);
     text-align: left;
 }
 
 .xlink-search-table th {
     padding: 0.8rem 1.2rem;
-    background-color: var(--pst-color-background, #f9f9f9);
-    border-bottom: 2px solid var(--pst-color-border, #ccc);
+    background-color: var(--xlink-surface-alt);
+    color: var(--xlink-text);
+    border-bottom: 2px solid var(--xlink-border);
     font-weight: bold;
 }
 
 .xlink-search-table td {
     padding: 0.8rem 1.2rem;
-    border-bottom: 1px solid var(--pst-color-border, #eee);
+    color: var(--xlink-text);
+    border-bottom: 1px solid var(--xlink-border);
     vertical-align: middle;
 }
 
@@ -168,20 +302,21 @@ a.xlink-bookmark-button.reference.download:hover {
 }
 
 .xlink-search-row:hover {
-    background-color: var(--pst-color-background, #f9f9f9);
+    background-color: var(--xlink-surface-alt);
 }
 
 .xlink-search-row.selected {
-    background-color: var(--pst-color-primary-bg, #e3f2fd);
-    outline: 2px solid var(--pst-color-primary, #2980b9);
+    background-color: var(--xlink-primary-bg);
+    outline: 2px solid var(--xlink-primary);
     outline-offset: -2px;
 }
 
 .xlink-tag-badge {
     display: inline-block;
-    padding: 0.2rem 0.5rem;
-    background-color: var(--pst-color-secondary-bg, #eee);
-    color: var(--pst-color-text-base, #333);
+    padding: 0.2rem 0.55rem;
+    background-color: var(--xlink-surface-alt);
+    color: var(--xlink-text);
+    border: 1px solid var(--xlink-border);
     border-radius: 12px;
     font-size: 0.8rem;
     margin-right: 0.4rem;
@@ -190,17 +325,17 @@ a.xlink-bookmark-button.reference.download:hover {
 
 .xlink-tag-match-context {
     font-size: 0.75rem;
-    color: var(--pst-color-text-muted, #888);
+    color: var(--xlink-text-muted);
     font-style: italic;
     margin-top: 0.15rem;
     margin-bottom: 0.4rem;
     padding-left: 0.5rem;
-    border-left: 2px solid var(--pst-color-primary, #2980b9);
+    border-left: 2px solid var(--xlink-primary);
     line-height: 1.4;
 }
 
 .xlink-match-highlight {
-    background-color: var(--pst-color-warning-bg, rgba(255, 193, 7, 0.3));
+    background-color: var(--xlink-highlight-bg);
     color: inherit;
     border-radius: 2px;
     padding: 0 0.1rem;
@@ -209,7 +344,7 @@ a.xlink-bookmark-button.reference.download:hover {
 }
 
 .xlink-td-link a {
-    color: var(--pst-color-primary, #2980b9);
+    color: var(--xlink-secondary);
     text-decoration: none;
     word-break: break-all;
 }
@@ -221,7 +356,7 @@ a.xlink-bookmark-button.reference.download:hover {
 .xlink-search-empty {
     text-align: center;
     padding: 2rem !important;
-    color: var(--pst-color-text-muted, #777);
+    color: var(--xlink-text-muted);
     font-style: italic;
 }
 
@@ -230,11 +365,11 @@ a.xlink-bookmark-button.reference.download:hover {
     bottom: 20px;
     left: 50%;
     transform: translateX(-50%) translateY(50px);
-    background-color: var(--pst-color-success, #28a745);
-    color: white;
+    background-color: var(--xlink-success);
+    color: var(--xlink-on-primary);
     padding: 0.8rem 1.5rem;
     border-radius: 20px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    box-shadow: var(--xlink-dropdown-shadow);
     opacity: 0;
     transition: all 0.3s ease;
     z-index: 2000;
@@ -250,7 +385,7 @@ a.xlink-bookmark-button.reference.download:hover {
 .xlink-is-overlay {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.6);
+    background: var(--xlink-backdrop);
     z-index: 9999;
     display: none;
     justify-content: center;
@@ -263,12 +398,14 @@ a.xlink-bookmark-button.reference.download:hover {
 }
 
 .xlink-is-overlay .xlink-search-inner {
-    background: var(--pst-color-surface, #fff);
+    background: var(--xlink-surface);
+    color: var(--xlink-text);
+    border: 1px solid var(--xlink-border);
     width: 90vw;
     max-width: 90%;
     padding: 2rem;
     border-radius: 12px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    box-shadow: var(--xlink-shadow);
     max-height: 80vh;
     display: flex;
     flex-direction: column;
