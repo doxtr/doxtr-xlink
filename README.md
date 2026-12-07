@@ -21,12 +21,22 @@ The `.. xlink-search::` directive embeds a fully interactive, real-time search i
 * **Autocomplete dropdown** for tag names as you type `tag:`
 * **Match context highlights** showing *why* a tag matched (displays the tag's display name and description with the matching term highlighted)
 * **Full keyboard navigation** — Arrow keys, Tab, Enter to open links, Shift+Enter to copy `:xlink:` role to clipboard
-* **Global keyboard shortcut** — `⌘+⇧+K` (Mac) / `Ctrl+Shift+K` (Windows/Linux) to focus or open search
+* **Global keyboard shortcut** — `⌘+/` (Mac) / `Ctrl+/` (Windows/Linux) to focus or toggle XLink search anywhere on the site (when `xlink_global_search = True`) or on overlay pages
 * **Configurable results per page** with persistent localStorage preference
 * **Overlay mode** — renders as a modal dialog triggered by keyboard shortcut
 * **Custom styling** via CSS classes
 
-### Basic Usage
+### Site-Wide Always-Reachable XLink Search
+
+Enable global search in `conf.py` so `⌘+/` (`Ctrl+/`) opens XLink bookmark search from **every** page on your site without needing to place `.. xlink-search::` on a page:
+
+```python
+xlink_global_search = True
+xlink_global_search_title = "XLink Search"       # optional modal title
+xlink_global_search_results = "10, 25, 50, 100"  # optional page sizes
+```
+
+### Basic Directive Usage
 
 ```rst
 .. xlink-search::
@@ -44,7 +54,7 @@ This renders a full-width search bar with a paginated results table containing a
    :results: 5, 10, 25, 50
 ```
 
-**Overlay mode** (hidden by default, opened via `⌘+⇧+K`):
+**Overlay mode** (hidden by default, opened via `⌘+/`):
 
 ```rst
 .. xlink-search::
@@ -80,7 +90,7 @@ Users can combine multiple search operators in a single query:
 
 | Key | Action |
 | --- | --- |
-| `⌘+⇧+K` / `Ctrl+Shift+K` | Focus search input (or open overlay) |
+| `⌘+/` / `Ctrl+/` | Open or close XLink search overlay (or focus inline search input) |
 | `↓` / `↑` | Navigate results table |
 | `Tab` / `Shift+Tab` | Move selection forward/backward |
 | `Enter` | Open selected link in new tab |

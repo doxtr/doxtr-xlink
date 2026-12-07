@@ -218,12 +218,48 @@ a.xlink-bookmark-button.reference.download:hover {
     color: var(--xlink-primary);
 }
 
+.xlink-search-header-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.8rem;
+}
+
+.xlink-search-title {
+    margin: 0;
+}
+
 .xlink-search-controls {
     display: flex;
     justify-content: flex-end;
     align-items: center;
+    gap: 0.65rem;
+    margin-left: auto;
     font-size: 0.9rem;
     color: var(--xlink-text-muted);
+}
+
+.xlink-search-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--xlink-border);
+    border-radius: 6px;
+    background-color: var(--xlink-bg);
+    color: var(--xlink-text-muted);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.xlink-search-close:hover,
+.xlink-search-close:focus-visible {
+    border-color: var(--xlink-primary);
+    color: var(--xlink-primary);
+    background-color: var(--xlink-surface-alt);
 }
 
 .xlink-search-icon {

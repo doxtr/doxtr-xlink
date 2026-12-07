@@ -137,11 +137,204 @@ function initXlinkThemeSync(doc, win) {
     }
 }
 
+let _xlinkGlobalPayloadCache = null;
+
 function isBookmarkSearchShortcut(e) {
     if (!e || e.isComposing || e.keyCode === 229) return false;
-    if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return false;
-    const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
-    return key === 'k' || e.code === 'KeyK';
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return false;
+    if (e.key === '/') return true;
+    return !e.shiftKey && (e.code === 'Slash' || e.code === 'NumpadDivide');
+}
+
+function escapeHtmlText(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function closeOpenNativeDialogs(d) {
+    if (!d || typeof d.querySelectorAll !== 'function') return;
+    d.querySelectorAll('dialog[open]').forEach((dialog) => {
+        if (typeof dialog.close === 'function') {
+            try {
+                dialog.close();
+            } catch (_) {}
+        }
+    });
+}
+
+function closeXlinkOverlay(app, restoreFocus) {
+    if (!app || !app.classList) return;
+    app.classList.remove('show');
+    if (restoreFocus && app._xlinkLastFocus && typeof app._xlinkLastFocus.focus === 'function') {
+        try {
+            app._xlinkLastFocus.focus();
+        } catch (_) {}
+    }
+    app._xlinkLastFocus = null;
+}
+
+function openXlinkOverlayApp(app, d, win) {
+    if (!app) return false;
+    closeOpenNativeDialogs(d);
+    syncXlinkThemes(d, win);
+    if (app.classList && app.classList.contains('xlink-is-overlay')) {
+        if (d && d.activeElement && typeof d.activeElement.focus === 'function') {
+            app._xlinkLastFocus = d.activeElement;
+        }
+        if (!app.classList.contains('show')) {
+            app.classList.add('show');
+        }
+        const overlayInput = typeof app.querySelector === 'function' ? app.querySelector('.xlink-search-input') : null;
+        focusSearchInput(overlayInput, false);
+        return true;
+    }
+    return false;
+}
+
+function hasGlobalXlinkIndex(d, win) {
+    if (_xlinkGlobalPayloadCache) return true;
+    if (win && win.__DOXTR_XLINK_SEARCH_INDEX__) return true;
+    if (d && typeof d.querySelector === 'function') {
+        if (d.querySelector('script[src*="xlink-search-index.js"]')) return true;
+        if (d.documentElement && d.documentElement.getAttribute('data-xlink-global-search') === 'true') {
+            return true;
+        }
+    }
+    return false;
+}
+
+function buildGlobalXlinkModal(d, payload) {
+    const cfg = (payload && payload.config) || {};
+    const titleText = cfg.title || 'XLink Search';
+    const sizes = Array.isArray(cfg.results) && cfg.results.length ? cfg.results : [10, 25, 50, 100];
+    const optionsHtml = sizes.map((n) => `<option value="${Number(n)}">${Number(n)}</option>`).join('');
+
+    const container = d.createElement('div');
+    container.id = 'xlink-global-search-app';
+    container.className = 'xlink-search-app xlink-is-overlay';
+    container.setAttribute('role', 'dialog');
+    container.setAttribute('aria-modal', 'true');
+    container.setAttribute('aria-label', titleText);
+    container.innerHTML = `
+        <div class="xlink-search-inner">
+            <div class="xlink-search-header-container">
+                <h4 class="xlink-search-title">${escapeHtmlText(titleText)}</h4>
+                <div class="xlink-search-controls">
+                    <label class="xlink-search-pagesize-label">Results per page: 
+                        <select class="xlink-search-pagesize">${optionsHtml}</select>
+                    </label>
+                    <button type="button" class="xlink-search-close" aria-label="Close XLink search">&#10005;</button>
+                </div>
+            </div>
+            <div class="xlink-search-bar-wrapper">
+                <i class="fa-solid fa-magnifying-glass xlink-search-icon"></i>
+                <input type="text" class="xlink-search-input" placeholder="Search bookmarks... (type 'tag:' to filter by tags, 'inurl:' to filter URLs)" autocomplete="off" />
+                <span class="xlink-search-shortcut" title="Toggle XLink Bookmark Search">
+                    <kbd class="kbd-shortcut__modifier">⌘</kbd>+<kbd>/</kbd>
+                </span>
+                <div class="xlink-autocomplete-dropdown" style="display: none;"></div>
+            </div>
+            <div class="xlink-search-info"></div>
+            <div class="xlink-search-table-wrapper">
+                <table class="xlink-search-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40%">Name</th>
+                            <th style="width: 30%">Tags</th>
+                            <th style="width: 30%">Link</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="xlink-search-toast" style="display: none;">Copied to clipboard!</div>
+    `;
+    if (d.body && typeof d.body.appendChild === 'function') {
+        d.body.appendChild(container);
+    }
+    initXlinkSearch(container, payload, d);
+    return container;
+}
+
+function loadGlobalXlinkPayload(d, win) {
+    if (win && win.__DOXTR_XLINK_SEARCH_INDEX__) {
+        return Promise.resolve(win.__DOXTR_XLINK_SEARCH_INDEX__);
+    }
+    if (_xlinkGlobalPayloadCache) return Promise.resolve(_xlinkGlobalPayloadCache);
+    const rootAttr = (d && d.documentElement && d.documentElement.getAttribute('data-content_root')) || './';
+    const fetchFn = (win && win.fetch) || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchFn) return Promise.reject(new Error('No fetch available'));
+    return fetchFn(`${rootAttr}_static/xlink-search-index.json`)
+        .then((resp) => {
+            if (!resp.ok) throw new Error('Failed to load xlink search index');
+            return resp.json();
+        })
+        .then((data) => {
+            _xlinkGlobalPayloadCache = data;
+            return data;
+        });
+}
+
+function openXlinkSearch(doc, win) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    const w = win || (typeof window !== 'undefined' ? window : undefined);
+    if (!d) return false;
+
+    const apps = typeof d.querySelectorAll === 'function' ? d.querySelectorAll('.xlink-search-app') : [];
+    let overlayApp = null;
+    if (apps && apps.length) {
+        apps.forEach((app) => {
+            if (!overlayApp && app.classList && app.classList.contains('xlink-is-overlay')) {
+                overlayApp = app;
+            }
+        });
+    }
+    if (overlayApp) {
+        return openXlinkOverlayApp(overlayApp, d, w);
+    }
+
+    const syncPayload = (w && w.__DOXTR_XLINK_SEARCH_INDEX__) || _xlinkGlobalPayloadCache;
+    if (syncPayload && typeof d.createElement === 'function') {
+        _xlinkGlobalPayloadCache = syncPayload;
+        const created = buildGlobalXlinkModal(d, syncPayload);
+        return openXlinkOverlayApp(created, d, w);
+    }
+
+    if (hasGlobalXlinkIndex(d, w) && typeof d.createElement === 'function') {
+        loadGlobalXlinkPayload(d, w)
+            .then((payload) => {
+                const existing = typeof d.getElementById === 'function' ? d.getElementById('xlink-global-search-app') : null;
+                const targetApp = existing || buildGlobalXlinkModal(d, payload);
+                openXlinkOverlayApp(targetApp, d, w);
+            })
+            .catch(() => {});
+        return true;
+    }
+
+    const firstInput =
+        typeof d.querySelector === 'function'
+            ? d.querySelector('.xlink-search-app .xlink-search-input') || d.querySelector('.xlink-search-input')
+            : null;
+    if (firstInput) {
+        focusSearchInput(firstInput, true);
+        return true;
+    }
+    return false;
+}
+
+function closeAllXlinkOverlays(doc, restoreFocus) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.querySelectorAll !== 'function') return false;
+    let closedAny = false;
+    d.querySelectorAll('.xlink-is-overlay.show').forEach((app) => {
+        closeXlinkOverlay(app, restoreFocus);
+        closedAny = true;
+    });
+    return closedAny;
 }
 
 function focusSearchInput(input, scrollIntoView) {
@@ -172,49 +365,30 @@ function focusSearchInput(input, scrollIntoView) {
     }
 }
 
-function handleBookmarkSearchKeydown(e, doc) {
+function handleBookmarkSearchKeydown(e, doc, win) {
     if (!isBookmarkSearchShortcut(e)) return false;
     const d = doc || (typeof document !== 'undefined' ? document : null);
+    const w = win || (typeof window !== 'undefined' ? window : undefined);
     if (!d || typeof d.querySelectorAll !== 'function') return false;
 
     const apps = d.querySelectorAll('.xlink-search-app');
-    if (!apps || apps.length === 0) return false;
+    const globalReady = hasGlobalXlinkIndex(d, w);
+    if ((!apps || apps.length === 0) && !globalReady) return false;
 
     if (typeof e.preventDefault === 'function') e.preventDefault();
     if (typeof e.stopPropagation === 'function') e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
 
-    d.querySelectorAll('dialog[open]').forEach((dialog) => {
-        if (typeof dialog.close === 'function') {
-            try {
-                dialog.close();
-            } catch (_) {}
-        }
-    });
-
-    syncXlinkThemes(d, typeof window !== 'undefined' ? window : undefined);
-
-    let overlayFocused = false;
+    let toggledClosed = false;
     apps.forEach((app) => {
-        if (app.classList && app.classList.contains('xlink-is-overlay')) {
-            if (!app.classList.contains('show')) {
-                app.classList.add('show');
-            }
-            const overlayInput = app.querySelector('.xlink-search-input');
-            focusSearchInput(overlayInput, false);
-            overlayFocused = true;
+        if (app.classList && app.classList.contains('xlink-is-overlay') && app.classList.contains('show')) {
+            closeXlinkOverlay(app, true);
+            toggledClosed = true;
         }
     });
+    if (toggledClosed) return true;
 
-    if (!overlayFocused) {
-        const firstInput =
-            (typeof d.querySelector === 'function'
-                ? d.querySelector('.xlink-search-app .xlink-search-input') || d.querySelector('.xlink-search-input')
-                : null);
-        focusSearchInput(firstInput, true);
-    }
-
-    return true;
+    return openXlinkSearch(d, w);
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
@@ -228,35 +402,60 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     } else {
         bootXlinkSearch();
     }
-    window.addEventListener('keydown', (e) => handleBookmarkSearchKeydown(e, document), true);
+    window.addEventListener('keydown', (e) => handleBookmarkSearchKeydown(e, document, window), true);
+    document.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!target || typeof target.closest !== 'function') return;
+        const trigger = target.closest('[data-doxtr-open-xlink-search], [data-xlink-open-search]');
+        if (trigger) {
+            e.preventDefault();
+            openXlinkSearch(document, window);
+        }
+    });
+    window.DoxtrXlinkSearch = {
+        open: () => openXlinkSearch(document, window),
+        close: () => closeAllXlinkOverlays(document, true),
+        toggle: () => {
+            if (closeAllXlinkOverlays(document, true)) return false;
+            return openXlinkSearch(document, window);
+        },
+        isOpen: () => Boolean(document.querySelector('.xlink-is-overlay.show')),
+        isAvailable: () => Boolean(document.querySelector('.xlink-search-app') || hasGlobalXlinkIndex(document, window)),
+    };
 }
 
-function initXlinkSearch(appContainer) {
-    // Retrieve matching datablock
-    const elementId = appContainer.id.replace('xsa-', '');
-    const dataScript = document.getElementById(`xsd-${elementId}`);
+function initXlinkSearch(appContainer, preloadedPayload, doc) {
+    const domDoc = doc || (typeof document !== 'undefined' ? document : appContainer.ownerDocument);
+    let payload = preloadedPayload || null;
+    if (!payload) {
+        const elementId = appContainer.id.replace('xsa-', '');
+        const dataScript = domDoc ? domDoc.getElementById(`xsd-${elementId}`) : null;
+        if (!dataScript) return;
+        try {
+            payload = JSON.parse(dataScript.textContent);
+        } catch (e) {
+            console.error("Failed to parse xlink search data:", e);
+            return;
+        }
+    }
 
-    if (!dataScript) return;
+    const isOverlay = Boolean(appContainer.classList && appContainer.classList.contains('xlink-is-overlay'));
 
     // Make container focusable to capture keyboard events properly when input is blurred
     appContainer.setAttribute('tabindex', '-1');
     appContainer.style.outline = 'none';
-    
-    // Close overlay if background is clicked
-    if (appContainer.classList.contains('xlink-is-overlay')) {
+
+    // Close overlay if background or close button is clicked
+    if (isOverlay) {
         appContainer.addEventListener('mousedown', (e) => {
             if (e.target === appContainer) {
-                appContainer.classList.remove('show');
+                closeXlinkOverlay(appContainer, true);
             }
         });
-    }
-
-    let payload;
-    try {
-        payload = JSON.parse(dataScript.textContent);
-    } catch (e) {
-        console.error("Failed to parse xlink search data:", e);
-        return;
+        const closeBtn = appContainer.querySelector('.xlink-search-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => closeXlinkOverlay(appContainer, true));
+        }
     }
 
     const allLinks = payload.links || [];
@@ -290,7 +489,12 @@ function initXlinkSearch(appContainer) {
 
     try {
         const LOCAL_STORAGE_KEY = 'xlink-search-pagesize';
-        const savedPageSize = localStorage.getItem(LOCAL_STORAGE_KEY);
+        let savedPageSize = null;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                savedPageSize = localStorage.getItem(LOCAL_STORAGE_KEY);
+            }
+        } catch (_) {}
         if (savedPageSize) {
             const optionExists = Array.from(pageSizeSelect.options).some(opt => opt.value === savedPageSize);
             if (optionExists) {
@@ -305,9 +509,10 @@ function initXlinkSearch(appContainer) {
         let pageStartIndex = 0;
         let acSelectedIndex = -1;
 
-        // Focus input on page load whenever the element is inserted or visible.
-        // SetTimeout helps if the script fires before display is properly calculated
-        setTimeout(() => input.focus(), 100);
+        // Focus input on page load only for embedded inline widgets (never steal focus for hidden overlays).
+        if (!isOverlay) {
+            setTimeout(() => input.focus(), 100);
+        }
 
         function showToast(msg) {
             toast.textContent = msg;
@@ -337,19 +542,20 @@ function initXlinkSearch(appContainer) {
 
             pageLinks.forEach((link, idx) => {
                 const globalIndex = pageStartIndex + idx;
-                const tr = document.createElement('tr');
+                const tr = domDoc.createElement('tr');
                 tr.className = 'xlink-search-row';
+                tr.dataset = tr.dataset || {};
                 tr.dataset.index = globalIndex;
                 tr.dataset.lid = link.id;
                 tr.dataset.url = link.url;
 
                 // Name column
-                const tdName = document.createElement('td');
+                const tdName = domDoc.createElement('td');
                 tdName.className = 'xlink-td-name';
                 tdName.textContent = link.title || link.id;
 
                 // Tags column
-                const tdTags = document.createElement('td');
+                const tdTags = domDoc.createElement('td');
                 tdTags.className = 'xlink-td-tags';
                 const contexts = tagMatchContext.get(link);
                 const contextByTag = {};
@@ -360,7 +566,7 @@ function initXlinkSearch(appContainer) {
                 }
                 if (link.tags && link.tags.length > 0) {
                     link.tags.forEach(t => {
-                        const span = document.createElement('span');
+                        const span = domDoc.createElement('span');
                         span.className = 'xlink-tag-badge';
                         span.textContent = t;
                         tdTags.appendChild(span);
@@ -368,7 +574,7 @@ function initXlinkSearch(appContainer) {
                         // Show match context if this tag matched via name/description
                         const ctx = contextByTag[t.toLowerCase()];
                         if (ctx) {
-                            const hint = document.createElement('div');
+                            const hint = domDoc.createElement('div');
                             hint.className = 'xlink-tag-match-context';
                             // Build context text: "Display Name — description" with search term highlighted
                             const parts = [];
@@ -390,9 +596,9 @@ function initXlinkSearch(appContainer) {
                 }
 
                 // Link column
-                const tdLink = document.createElement('td');
+                const tdLink = domDoc.createElement('td');
                 tdLink.className = 'xlink-td-link';
-                const a = document.createElement('a');
+                const a = domDoc.createElement('a');
                 a.href = link.url;
                 a.target = '_blank';
                 a.textContent = link.url;
@@ -622,7 +828,7 @@ function initXlinkSearch(appContainer) {
                     autocomplete.style.display = 'block';
                     autocomplete.innerHTML = '';
                     matchingTags.forEach((t, idx) => {
-                        const div = document.createElement('div');
+                        const div = domDoc.createElement('div');
                         div.className = 'xlink-ac-item';
                         if (idx === acSelectedIndex) div.classList.add('selected');
                         div.textContent = prefixToStrip + t;
@@ -670,11 +876,13 @@ function initXlinkSearch(appContainer) {
 
         input.addEventListener('click', updateAutocomplete);
 
-        document.addEventListener('click', (e) => {
-            if (!appContainer.contains(e.target)) {
-                autocomplete.style.display = 'none';
-            }
-        });
+        if (domDoc && typeof domDoc.addEventListener === 'function') {
+            domDoc.addEventListener('click', (e) => {
+                if (!appContainer.contains(e.target)) {
+                    autocomplete.style.display = 'none';
+                }
+            });
+        }
 
         // --- Keyboard Navigation ---
         appContainer.addEventListener('keydown', (e) => {
@@ -785,8 +993,8 @@ function initXlinkSearch(appContainer) {
                 }
             } else if (e.key === 'Escape') {
                 if (selectedRowIndex === -1 && input.value === '') {
-                    if (appContainer.classList.contains('xlink-is-overlay')) {
-                        appContainer.classList.remove('show');
+                    if (isOverlay) {
+                        closeXlinkOverlay(appContainer, true);
                     }
                 } else {
                     selectedRowIndex = -1;
@@ -820,6 +1028,9 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         isBookmarkSearchShortcut,
         handleBookmarkSearchKeydown,
+        openXlinkSearch,
+        closeAllXlinkOverlays,
+        hasGlobalXlinkIndex,
         detectThemeScheme,
         syncXlinkThemes,
         parseRgbColor,

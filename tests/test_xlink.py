@@ -192,3 +192,55 @@ def test_xlink_search_theme_awareness_and_shortcut_isolation(tmp_path: Path) -> 
             text=True,
         )
         assert res.returncode == 0, res.stdout + "\n" + res.stderr
+
+
+def test_xlink_global_search_emits_sitewide_index_and_page_context(tmp_path: Path) -> None:
+    import json
+    from sphinx.application import Sphinx
+
+    src = tmp_path / "src"
+    out = tmp_path / "out"
+    (src / "xlinks").mkdir(parents=True)
+    (src / "xlinks" / "links.xlink").write_text(
+        "global-bm :: Global Bookmark :: https://example.org/global :: ref\n",
+        encoding="utf-8",
+    )
+    (src / "conf.py").write_text(
+        "\n".join(
+            [
+                "project = 'XLink Global Test'",
+                "extensions = ['doxtr_xlink']",
+                "html_theme = 'basic'",
+                "xlink_global_search = True",
+                "xlink_global_search_title = 'Global XLinks'",
+                "xlink_allowed_tags = {'ref': ['Reference', 'Reference docs']}",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    # Deliberately NO `.. xlink-search::` directive on any page
+    (src / "index.rst").write_text("Home\n====\n\nJust :xlink:`global-bm`.\n", encoding="utf-8")
+    (src / "other.rst").write_text("Other Page\n==========\n\nNo directive here either.\n", encoding="utf-8")
+
+    app = Sphinx(str(src), str(src), str(out), str(tmp_path / "dt"), buildername="html")
+    app.build()
+
+    index_json = out / "_static" / "xlink-search-index.json"
+    index_js = out / "_static" / "xlink-search-index.js"
+    assert index_json.is_file()
+    assert index_js.is_file()
+
+    data = json.loads(index_json.read_text(encoding="utf-8"))
+    assert len(data["links"]) == 1
+    assert data["links"][0]["id"] == "global-bm"
+    assert data["tag_defs"]["ref"]["name"] == "Reference"
+    assert data["config"]["title"] == "Global XLinks"
+
+    js_text = index_js.read_text(encoding="utf-8")
+    assert "window.__DOXTR_XLINK_SEARCH_INDEX__" in js_text
+
+    # Both pages load the global search index script and theme context can see it
+    for page in ("index.html", "other.html"):
+        html = (out / page).read_text(encoding="utf-8")
+        assert "xlink-search-index.js" in html
+        assert "xlink-search.js" in html

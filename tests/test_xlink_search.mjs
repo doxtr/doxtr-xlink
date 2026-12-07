@@ -10,6 +10,15 @@ function makeMockElement(tagName, { classes = [], attrs = {} } = {}) {
   const attrMap = { ...attrs };
   return {
     tagName,
+    set className(val) {
+      classSet.clear();
+      for (const cls of String(val || "").split(/\s+/).filter(Boolean)) {
+        classSet.add(cls);
+      }
+    },
+    get className() {
+      return Array.from(classSet).join(" ");
+    },
     classList: {
       contains: (c) => classSet.has(c),
       add: (c) => classSet.add(c),
@@ -24,7 +33,7 @@ function makeMockElement(tagName, { classes = [], attrs = {} } = {}) {
   };
 }
 
-test("Cmd-Shift-K / Ctrl-Shift-K opens overlay, stops propagation, closes open dialogs, and focuses input", () => {
+test("Cmd+/ / Ctrl+/ opens overlay (and toggles closed on repeat), stops propagation, closes open dialogs, and focuses input", () => {
   const state = { active: null };
   const overlayInput = {
     focused: false,
@@ -85,8 +94,10 @@ test("Cmd-Shift-K / Ctrl-Shift-K opens overlay, stops propagation, closes open d
   };
 
   for (const shortcut of [
-    { metaKey: true, shiftKey: true, key: "K" },
-    { ctrlKey: true, shiftKey: true, key: "k", code: "KeyK" },
+    { metaKey: true, shiftKey: false, key: "/", code: "Slash" },
+    { ctrlKey: true, shiftKey: false, key: "/", code: "Slash" },
+    // Non-US keyboard layout (e.g. German QWERTZ where '/' is Shift+7)
+    { metaKey: true, shiftKey: true, key: "/", code: "Digit7" },
   ]) {
     overlayInput.focused = false;
     overlayInput.selected = false;
@@ -125,21 +136,144 @@ test("Cmd-Shift-K / Ctrl-Shift-K opens overlay, stops propagation, closes open d
     assert.equal(overlayApp.getAttribute("data-xlink-theme"), "dark");
   }
 
-  // Plain Cmd+K / Ctrl+K must NOT be hijacked by bookmark search
-  let plainPrevented = false;
-  const plainHandled = XlinkSearch.handleBookmarkSearchKeydown(
-    {
-      metaKey: true,
-      shiftKey: false,
-      key: "k",
-      preventDefault() {
-        plainPrevented = true;
+  // Toggle: pressing Cmd+/ while overlay is already open closes it cleanly
+  assert.equal(overlayApp.classList.contains("show"), true);
+  assert.equal(
+    XlinkSearch.handleBookmarkSearchKeydown({ metaKey: true, key: "/", code: "Slash" }, mockDoc),
+    true
+  );
+  assert.equal(overlayApp.classList.contains("show"), false);
+
+  // Plain '/' and Cmd+K / Ctrl+K belong to docs search, never hijacked by xlink search
+  for (const nonXlink of [
+    { key: "/", metaKey: false, ctrlKey: false },
+    { metaKey: true, shiftKey: false, key: "k" },
+    { ctrlKey: true, shiftKey: false, key: "k" },
+  ]) {
+    let otherPrevented = false;
+    const handledOther = XlinkSearch.handleBookmarkSearchKeydown(
+      {
+        ...nonXlink,
+        preventDefault() {
+          otherPrevented = true;
+        },
+      },
+      mockDoc
+    );
+    assert.equal(handledOther, false);
+    assert.equal(otherPrevented, false);
+  }
+});
+
+test("Site-wide Cmd+/ works without an embedded directive when global index is available", () => {
+  const input = {
+    value: "",
+    focused: false,
+    selected: false,
+    focus() {
+      this.focused = true;
+    },
+    select() {
+      this.selected = true;
+    },
+    addEventListener() {},
+  };
+  const selectEl = {
+    value: "10",
+    options: [{ value: "10" }],
+    addEventListener() {},
+  };
+  const tbodyRows = [];
+  const tbodyEl = {
+    innerHTML: "",
+    appendChild(tr) {
+      tbodyRows.push(tr);
+    },
+    querySelectorAll() {
+      return tbodyRows;
+    },
+  };
+  const infoEl = { textContent: "" };
+  const toastEl = { textContent: "", style: {}, classList: { add() {}, remove() {} } };
+
+  const appended = [];
+  const makeChild = (tag) => {
+    const c = makeMockElement(tag.toUpperCase());
+    c.children = [];
+    c.dataset = {};
+    c.style = {};
+    c.textContent = "";
+    c.addEventListener = () => {};
+    c.appendChild = (ch) => c.children.push(ch);
+    return c;
+  };
+  const doc = {
+    documentElement: makeMockElement("HTML", { attrs: { "data-color-scheme": "light" } }),
+    addEventListener() {},
+    body: {
+      appendChild(el) {
+        appended.push(el);
       },
     },
-    mockDoc
+    createElement(tag) {
+      if (tag !== "div" || appended.length > 0) {
+        return makeChild(tag);
+      }
+      const el = makeMockElement("DIV");
+      el.style = {};
+      el.addEventListener = () => {};
+      el.querySelector = (sel) => {
+        if (sel === ".xlink-search-input") return input;
+        if (sel === ".xlink-autocomplete-dropdown") return { innerHTML: "", style: {}, querySelectorAll: () => [] };
+        if (sel === ".xlink-search-pagesize") return selectEl;
+        if (sel === "tbody") return tbodyEl;
+        if (sel === ".xlink-search-info") return infoEl;
+        if (sel === ".xlink-search-toast") return toastEl;
+        if (sel === ".xlink-search-close") return { addEventListener() {} };
+        return null;
+      };
+      return el;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".xlink-search-app") return appended;
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
+  };
+  const win = {
+    __DOXTR_XLINK_SEARCH_INDEX__: {
+      links: [{ id: "sphinx", title: "Sphinx", url: "https://www.sphinx-doc.org", tags: ["docs"] }],
+      tags: ["docs"],
+      tag_defs: {},
+      config: { title: "Site XLinks", results: [10, 25] },
+    },
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: () => ({ backgroundColor: "rgb(255, 255, 255)" }),
+  };
+
+  let prevented = false;
+  const ok = XlinkSearch.handleBookmarkSearchKeydown(
+    {
+      metaKey: true,
+      key: "/",
+      code: "Slash",
+      preventDefault() {
+        prevented = true;
+      },
+    },
+    doc,
+    win
   );
-  assert.equal(plainHandled, false);
-  assert.equal(plainPrevented, false);
+  assert.equal(ok, true);
+  assert.equal(prevented, true);
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].classList.contains("show"), true);
+  assert.equal(input.focused, true);
+  assert.match(appended[0].innerHTML, /Site XLinks/);
+  assert.equal(tbodyRows.length, 1);
+  assert.equal(tbodyRows[0].dataset.lid, "sphinx");
 });
 
 test("detectThemeScheme and syncXlinkThemes adapt to Doxtr, PyData, Bootstrap, OS, and arbitrary future themes", () => {

@@ -9,7 +9,7 @@ from docutils.statemachine import ViewList
 from docutils.parsers.rst import Directive, directives
 from sphinx.util import logging
 from sphinx.addnodes import download_reference
-from . import xlink_reference, is_tag_allowed, resolve_tag_info, parse_tag_list
+from . import xlink_reference, is_tag_allowed, resolve_tag_info, parse_tag_list, collect_xlink_search_payload, _is_html_builder, _parse_results_sizes
 
 logger = logging.getLogger(__name__)
 
@@ -639,117 +639,54 @@ class XLinkSearchDirective(Directive):
     }
 
     def run(self):
+        import html as html_lib
+        import uuid
+
         env = self.state.document.settings.env
-        config = env.config
-        
-        source_directory = os.path.normpath(os.path.join(env.srcdir, config.xlink_directory))
-        
-        if not os.path.isdir(source_directory):
-            return [self.state.document.reporter.warning(f"xlink directory not found: {source_directory}")]
+        app = getattr(env, 'app', None) or getattr(env, '_app', None)
+        if app is not None and not _is_html_builder(app):
+            return []
 
-        all_links = []
-        tags_set = set()
+        payload = collect_xlink_search_payload(env, record_dependencies=True)
+        missing_dir = payload.pop('missing_dir', None)
+        if missing_dir:
+            return [self.state.document.reporter.warning(f"xlink directory not found: {missing_dir}")]
 
-        for root, dirs, files in os.walk(source_directory):
-            if '.xlink' in dirs:
-                dirs.remove('.xlink')
-                
-            for filename in sorted(files):
-                if filename.endswith('.xlink'):
-                    filepath = os.path.join(root, filename)
-                    env.note_dependency(filepath)
-                    
-                    with open(filepath, "r", encoding="utf-8-sig") as f:
-                        for line in f:
-                            clean_line = line.strip()
-                            if not clean_line or clean_line.startswith('#'): continue
-
-                            if " :: " in clean_line:
-                                parts = [p.strip() for p in clean_line.split(" :: ", 3)]
-                                if len(parts) in (3, 4):
-                                    lid, title, url = parts[:3]
-                                    raw_tags = parse_tag_list(parts[3]) if len(parts) == 4 else []
-                                    
-                                    valid_tags = []
-                                    for t in raw_tags:
-                                        if not t: continue
-                                        if not is_tag_allowed(t, config):
-                                            pass
-                                        else:
-                                            valid_tags.append(t)
-                                            tags_set.add(t)
-                                            
-                                    all_links.append({
-                                        'id': lid,
-                                        'title': title,
-                                        'url': url,
-                                        'tags': valid_tags
-                                    })
-
-        allowed_keys = list(config.xlink_allowed_tags.keys()) if config.xlink_allowed_tags else []
-        all_display_tags = sorted(list(tags_set | set(allowed_keys)))
-
-        # Build tag definitions for fuzzy search in JS
-        tag_defs_payload = {}
-        if config.xlink_allowed_tags:
-            for slug, val in config.xlink_allowed_tags.items():
-                if isinstance(val, tuple) and len(val) >= 2:
-                    tag_defs_payload[slug] = {'name': val[0], 'desc': val[1]}
-                elif isinstance(val, tuple) and len(val) == 1:
-                    tag_defs_payload[slug] = {'name': val[0], 'desc': ''}
-                elif isinstance(val, str):
-                    tag_defs_payload[slug] = {'name': val, 'desc': ''}
-                else:
-                    tag_defs_payload[slug] = {'name': slug, 'desc': ''}
-
-        payload = {
-            'links': all_links,
-            'tags': all_display_tags,
-            'tag_defs': tag_defs_payload
-        }
-        
         is_overlay = 'overlay' in self.options
         container_classes = ['xlink-search-app'] + self.options.get('class', [])
         if is_overlay:
             container_classes.append('xlink-is-overlay')
-            
+
         class_attr = ' '.join(container_classes)
-        
-        if 'title' in self.options:
-            title_html = f'<h4 class="xlink-search-title">{self.options["title"]}</h4>'
-        else:
-            title_html = ''
-        
-        results_raw = self.options.get('results', '10, 25, 50, 100')
-        results_list = []
-        for r in results_raw.split(','):
-            r = r.strip()
-            if r.isdigit():
-                results_list.append(int(r))
-        
-        results_list.sort()
-        if not results_list:
-            results_list = [10, 25, 50, 100]
-            
-        options_html = "\n                        ".join([f'<option value="{str(n)}">{str(n)}</option>' for n in results_list])
-        
+        raw_title = self.options.get('title', '')
+        title_html = f'<h4 class="xlink-search-title">{html_lib.escape(raw_title)}</h4>' if raw_title else ''
+        close_btn_html = (
+            '<button type="button" class="xlink-search-close" aria-label="Close XLink search">&#10005;</button>'
+            if is_overlay else ''
+        )
+
+        results_list = _parse_results_sizes(self.options.get('results', '10, 25, 50, 100'))
+        options_html = "\n                        ".join([f'<option value="{n}">{n}</option>' for n in results_list])
+
+        role_attrs = ' role="dialog" aria-modal="true"' if is_overlay else ''
         ui_html = f'''
         <div class="xlink-search-inner">
-            <div class="xlink-search-header-container" style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 0.8rem;">
+            <div class="xlink-search-header-container">
                 {title_html}
-                <div class="xlink-search-controls" style="margin-bottom: 0;">
+                <div class="xlink-search-controls">
                     <label class="xlink-search-pagesize-label">Results per page: 
                         <select class="xlink-search-pagesize">
                             {options_html}
                         </select>
                     </label>
+                    {close_btn_html}
                 </div>
             </div>
             <div class="xlink-search-bar-wrapper">
                 <i class="fa-solid fa-magnifying-glass xlink-search-icon"></i>
                 <input type="text" class="xlink-search-input" placeholder="Search bookmarks... (type 'tag:' to filter by tags, 'inurl:' to filter URLs)" autocomplete="off" />
-                <span class="xlink-search-shortcut" title="Focus Bookmark Search">
-                    <kbd class="kbd-shortcut__modifier">⌘</kbd>+<kbd class="kbd-shortcut__modifier">⇧</kbd>+<kbd>K</kbd>
+                <span class="xlink-search-shortcut" title="Toggle XLink Bookmark Search">
+                    <kbd class="kbd-shortcut__modifier">⌘</kbd>+<kbd>/</kbd>
                 </span>
                 <div class="xlink-autocomplete-dropdown" style="display: none;"></div>
             </div>
@@ -770,11 +707,10 @@ class XLinkSearchDirective(Directive):
         </div>
         <div class="xlink-search-toast" style="display: none;">Copied to clipboard!</div>
 '''
-        import uuid
         uid = str(uuid.uuid4()).replace('-', '')
 
         html = f'''
-<div class="{class_attr}" id="xsa-{uid}">
+<div class="{class_attr}" id="xsa-{uid}"{role_attrs}>
     {ui_html}
 </div>
 <script type="application/json" id="xsd-{uid}">

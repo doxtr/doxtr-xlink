@@ -11,7 +11,122 @@ from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
+
+HTML_BUILDERS = frozenset({'html', 'dirhtml', 'singlehtml', 'readthedocs'})
+
+def _is_html_builder(app):
+    builder = getattr(app, 'builder', None)
+    if builder is None:
+        return False
+    name = str(getattr(builder, 'name', '') or '').lower()
+    if name.startswith('epub'):
+        return False
+    return getattr(builder, 'format', None) == 'html' or name in HTML_BUILDERS
+
+def _parse_results_sizes(raw):
+    if isinstance(raw, (list, tuple)):
+        nums = [int(x) for x in raw if str(x).strip().isdigit() and int(x) > 0]
+    else:
+        nums = [int(p.strip()) for p in str(raw or '').split(',') if p.strip().isdigit() and int(p.strip()) > 0]
+    nums = sorted(set(nums))
+    return nums or [10, 25, 50, 100]
+
+def collect_xlink_search_payload(app_or_env, record_dependencies=False):
+    """Collect links, tags, and tag definitions for ``xlink-search`` & global index."""
+    if hasattr(app_or_env, 'srcdir') and hasattr(app_or_env, 'config'):
+        env = app_or_env
+    else:
+        env = getattr(app_or_env, 'env', None)
+    config = getattr(app_or_env, 'config', None) or getattr(env, 'config', None)
+    srcdir = getattr(env, 'srcdir', None) or getattr(app_or_env, 'srcdir', None)
+    if not srcdir or config is None:
+        return {'links': [], 'tags': [], 'tag_defs': {}}
+
+    xlink_dir = getattr(config, 'xlink_directory', 'xlinks') or 'xlinks'
+    source_directory = os.path.normpath(os.path.join(str(srcdir), xlink_dir))
+    if not os.path.isdir(source_directory):
+        return {'links': [], 'tags': [], 'tag_defs': {}, 'missing_dir': source_directory}
+
+    all_links = []
+    tags_set = set()
+    for root, dirs, files in os.walk(source_directory):
+        if '.xlink' in dirs:
+            dirs.remove('.xlink')
+        for filename in sorted(files):
+            if filename.endswith('.xlink'):
+                filepath = os.path.join(root, filename)
+                if record_dependencies and env is not None and hasattr(env, 'note_dependency'):
+                    env.note_dependency(filepath)
+                with open(filepath, "r", encoding="utf-8-sig") as f:
+                    for line in f:
+                        clean_line = line.strip()
+                        if not clean_line or clean_line.startswith('#'):
+                            continue
+                        if " :: " in clean_line:
+                            parts = [p.strip() for p in clean_line.split(" :: ", 3)]
+                            if len(parts) in (3, 4):
+                                lid, title, url = parts[:3]
+                                raw_tags = parse_tag_list(parts[3]) if len(parts) == 4 else []
+                                valid_tags = []
+                                for t in raw_tags:
+                                    if not t:
+                                        continue
+                                    if is_tag_allowed(t, config):
+                                        valid_tags.append(t)
+                                        tags_set.add(t)
+                                all_links.append({
+                                    'id': lid,
+                                    'title': title,
+                                    'url': url,
+                                    'tags': valid_tags,
+                                })
+
+    allowed_tags_cfg = getattr(config, 'xlink_allowed_tags', None) or {}
+    allowed_keys = list(allowed_tags_cfg.keys())
+    all_display_tags = sorted(list(tags_set | set(allowed_keys)))
+
+    tag_defs_payload = {}
+    for slug, val in allowed_tags_cfg.items():
+        if isinstance(val, (tuple, list)) and len(val) >= 2:
+            tag_defs_payload[slug] = {'name': val[0], 'desc': val[1]}
+        elif isinstance(val, (tuple, list)) and len(val) == 1:
+            tag_defs_payload[slug] = {'name': val[0], 'desc': ''}
+        elif isinstance(val, str):
+            tag_defs_payload[slug] = {'name': val, 'desc': ''}
+        else:
+            tag_defs_payload[slug] = {'name': slug, 'desc': ''}
+
+    return {
+        'links': all_links,
+        'tags': all_display_tags,
+        'tag_defs': tag_defs_payload,
+    }
+
+def _inject_xlink_page_context(app, pagename, templatename, context, doctree):
+    if not _is_html_builder(app):
+        return
+    context['doxtr_xlink_global_search'] = bool(getattr(app.config, 'xlink_global_search', False))
+
+def _emit_global_xlink_search_index(app, exception=None):
+    if exception is not None or not _is_html_builder(app):
+        return
+    if not getattr(app.config, 'xlink_global_search', False):
+        return
+    payload = collect_xlink_search_payload(app, record_dependencies=False)
+    payload.pop('missing_dir', None)
+    payload['config'] = {
+        'title': str(getattr(app.config, 'xlink_global_search_title', 'XLink Search') or 'XLink Search'),
+        'results': _parse_results_sizes(getattr(app.config, 'xlink_global_search_results', '10, 25, 50, 100')),
+    }
+    static_dir = os.path.join(app.outdir, '_static')
+    os.makedirs(static_dir, exist_ok=True)
+    json_str = json.dumps(payload, ensure_ascii=False)
+    with open(os.path.join(static_dir, 'xlink-search-index.json'), 'w', encoding='utf-8') as f:
+        f.write(json_str)
+    safe_js_json = json_str.replace('</', '<\\/')
+    with open(os.path.join(static_dir, 'xlink-search-index.js'), 'w', encoding='utf-8') as f:
+        f.write(f'window.__DOXTR_XLINK_SEARCH_INDEX__ = {safe_js_json};\n')
 
 class xlink_reference(nodes.Inline, nodes.TextElement):
     pass
@@ -642,6 +757,9 @@ def setup(app):
     }, 'env')
     
     app.add_config_value('xlink_add_to_toctree_builders', ['html', 'dirhtml', 'singlehtml', 'readthedocs'], 'env')
+    app.add_config_value('xlink_global_search', False, 'html', [bool])
+    app.add_config_value('xlink_global_search_title', 'XLink Search', 'html', [str])
+    app.add_config_value('xlink_global_search_results', '10, 25, 50, 100', 'html', [str, list, tuple])
     
     app.add_node(xlink_reference, latex=(visit_xlink_reference_latex, depart_xlink_reference_latex))
     
@@ -664,13 +782,24 @@ def setup(app):
     
     app.connect('build-finished', cleanup_temp_files)
     app.connect('build-finished', generate_bib_file)
+    app.connect('build-finished', _emit_global_xlink_search_index)
+    app.connect('html-page-context', _inject_xlink_page_context)
     app.connect('doctree-resolved', downgrade_xlink_nodes)
 
     package_dir = os.path.abspath(os.path.dirname(__file__))
     static_dir = os.path.join(package_dir, 'static')
-    app.connect('builder-inited', lambda app: app.config.html_static_path.append(static_dir))
-    app.add_css_file('xlink.css')
-    app.add_js_file('xlink-search.js')
+
+    def _register_html_assets(app):
+        if not _is_html_builder(app):
+            return
+        if static_dir not in app.config.html_static_path:
+            app.config.html_static_path.append(static_dir)
+        app.add_css_file('xlink.css')
+        if getattr(app.config, 'xlink_global_search', False):
+            app.add_js_file('xlink-search-index.js')
+        app.add_js_file('xlink-search.js')
+
+    app.connect('builder-inited', _register_html_assets)
 
     app.connect('builder-inited', _validate_xlink_meta_files)
 
