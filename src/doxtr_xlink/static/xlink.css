@@ -18,7 +18,7 @@
     --xlink-primary-bg: var(--pst-color-primary-bg, color-mix(in srgb, var(--xlink-primary) 14%, var(--xlink-surface)));
     --xlink-primary-ring: color-mix(in srgb, var(--xlink-primary) 28%, transparent);
     --xlink-highlight-bg: var(--pst-color-warning-bg, color-mix(in srgb, var(--xlink-accent) 24%, transparent));
-    --xlink-on-primary: #ffffff;
+    --xlink-on-primary: var(--dd-on-primary, #ffffff);
     --xlink-backdrop: rgba(15, 23, 42, 0.58);
     --xlink-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     --xlink-dropdown-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
@@ -40,7 +40,7 @@
         --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #93c5fd)));
         --xlink-accent: var(--dd-accent, var(--pst-color-accent, #fb923c));
         --xlink-success: var(--dd-success, var(--pst-color-success, #4ade80));
-        --xlink-on-primary: var(--dd-bg, #111318);
+        --xlink-on-primary: var(--dd-on-primary, var(--dd-bg, #111318));
         --xlink-backdrop: rgba(0, 0, 0, 0.72);
         --xlink-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
         --xlink-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -69,7 +69,7 @@ html:has(> head > meta[name="color-scheme"][content="dark"]),
     --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #93c5fd)));
     --xlink-accent: var(--dd-accent, var(--pst-color-accent, #fb923c));
     --xlink-success: var(--dd-success, var(--pst-color-success, #4ade80));
-    --xlink-on-primary: var(--dd-bg, #111318);
+    --xlink-on-primary: var(--dd-on-primary, var(--dd-bg, #111318));
     --xlink-backdrop: rgba(0, 0, 0, 0.72);
     --xlink-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
     --xlink-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -97,7 +97,7 @@ html:has(> head > meta[name="color-scheme"][content="light"]),
     --xlink-secondary: var(--dd-secondary, var(--pst-color-secondary, var(--color-brand-content, #1d4ed8)));
     --xlink-accent: var(--dd-accent, var(--pst-color-accent, #2980b9));
     --xlink-success: var(--dd-success, var(--pst-color-success, #16a34a));
-    --xlink-on-primary: #ffffff;
+    --xlink-on-primary: var(--dd-on-primary, #ffffff);
     --xlink-backdrop: rgba(15, 23, 42, 0.58);
     --xlink-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     --xlink-dropdown-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
@@ -402,9 +402,9 @@ a.xlink-bookmark-button.reference.download:hover {
     left: 50%;
     transform: translateX(-50%) translateY(50px);
     background-color: var(--xlink-success);
-    color: var(--xlink-on-primary);
+    color: var(--dd-on-success, var(--xlink-on-primary));
     padding: 0.8rem 1.5rem;
-    border-radius: 20px;
+    border-radius: var(--doxtr-radius, 20px);
     box-shadow: var(--xlink-dropdown-shadow);
     opacity: 0;
     transition: all 0.3s ease;
@@ -440,7 +440,7 @@ a.xlink-bookmark-button.reference.download:hover {
     width: 90vw;
     max-width: 90%;
     padding: 2rem;
-    border-radius: 12px;
+    border-radius: var(--doxtr-radius, 12px);
     box-shadow: var(--xlink-shadow);
     max-height: 80vh;
     display: flex;
